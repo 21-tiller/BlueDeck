@@ -1,0 +1,16 @@
+name: Add my earbuds
+description: Send a test result for a model BlueDeck doesn't fully support
+body:
+  - type: markdown
+    attributes:
+      value: "In BlueDeck, open Settings > About and privacy > Help add your earbuds. Read the result before pasting it. This page is public."
+  - type: input
+    attributes: {label: Model name and code, placeholder: "SpaceBuds Neo+, OTW-323P"}
+    validations: {required: true}
+  - type: textarea
+    attributes: {label: Test result, render: text}
+    validations: {required: true}
+  - type: checkboxes
+    attributes:
+      label: What works in BlueDeck already?
+      options: [{label: Battery}, {label: Noise control}, {label: Equalizer}, {label: Tap actions}, {label: Nothing yet}]

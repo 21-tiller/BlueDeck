@@ -1,0 +1,4 @@
+bleak>=2.1,<3
+pycaw>=20260927
+winrt-Windows.Media.Control
+pyinstaller>=6.15,<7

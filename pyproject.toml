@@ -1,0 +1,7 @@
+[project]
+name = "bluedeck"
+description = "Unofficial Windows controller for oraimo SpaceBuds earbuds"
+requires-python = ">=3.11"
+license = "MIT"
+dynamic = ["version"]
+readme = "README.md"

@@ -1,0 +1,14 @@
+name: Something doesn't work
+description: Report a problem
+body:
+  - type: markdown
+    attributes:
+      value: "Please don't post Bluetooth addresses or other personal details. This page is public."
+  - type: input
+    attributes: {label: Earbud model and firmware, description: "Shown in Settings > About and privacy"}
+    validations: {required: true}
+  - type: textarea
+    attributes: {label: "What happened, and what did you expect?"}
+    validations: {required: true}
+  - type: textarea
+    attributes: {label: Problem report, description: "Settings > About and privacy > Make a problem report. Read it before pasting.", render: text}

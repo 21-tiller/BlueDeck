@@ -1,0 +1,53 @@
+name: Release
+# Push a tag such as v0.2.0. The result is a draft release, published by hand after checking.
+on:
+  push:
+    tags: ["v*.*.*"]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2025
+    permissions:
+      contents: write      # create the draft release
+      id-token: write      # sign the build record
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+          architecture: x64
+      - name: The tag matches the program's version
+        id: version
+        run: |
+          $v = python -c "import sys; sys.path.insert(0, 'src'); import bluedeck; print(bluedeck.__version__)"
+          if ("v$v" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME, program $v" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+      - run: 'python -m pip install --only-binary=:all: --require-hashes -r packaging/requirements.lock'
+      - run: python -m unittest discover -s tests
+        env:
+          PYTHONPATH: src
+      - run: python -m PyInstaller --noconfirm --clean packaging/bluedeck.spec
+      - run: ./packaging/smoke-test.ps1
+      - name: Installer, zip and checksums
+        run: |
+          $v = $env:VERSION
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersion=$v" packaging\installer.iss
+          if ($LASTEXITCODE) { throw 'Installer failed' }
+          Compress-Archive dist\BlueDeck "dist\BlueDeck-$v-portable.zip"
+          Get-ChildItem dist -File | ForEach-Object { "$((Get-FileHash $_).Hash.ToLower())  $($_.Name)" } | Set-Content dist\SHA256SUMS.txt
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/*.exe
+            dist/*.zip
+      - name: Draft release
+        run: gh release create $env:GITHUB_REF_NAME (Get-ChildItem dist -File).FullName --draft --title "BlueDeck $env:VERSION" --notes-file docs/release-notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}

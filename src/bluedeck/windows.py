@@ -89,29 +89,34 @@ RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 
 
 def autostart(value=None):
-    """Read, or with True/False change, "start with Windows" for this user."""
+    'Read or change the user startup setting.'
     if not WIN:
         return False
     import winreg
-    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_READ | winreg.KEY_WRITE) as key:
-        if value:
+    if value:
+        with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
             if getattr(sys, "frozen", False):
                 command = f'"{sys.executable}" --tray'
             else:
                 exe = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
                 command = f'"{exe}" "{os.path.abspath(sys.argv[0])}" --tray'
             winreg.SetValueEx(key, APP, 0, winreg.REG_SZ, command)
-        elif value is False:
+        return True
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_READ | (winreg.KEY_SET_VALUE if value is False else 0)) as key:
+            if value is False:
+                try:
+                    winreg.DeleteValue(key, APP)
+                except FileNotFoundError:
+                    pass
+                return False
             try:
-                winreg.DeleteValue(key, APP)
+                winreg.QueryValueEx(key, APP)
+                return True
             except FileNotFoundError:
-                pass
-        try:
-            winreg.QueryValueEx(key, APP)
-            return True
-        except FileNotFoundError:
-            return False
-
+                return False
+    except FileNotFoundError:
+        return False
 
 def find_browser():
     for base in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"):
@@ -260,10 +265,10 @@ class Shell(threading.Thread):
         cls = WndClass(proc=self.proc, inst=k.GetModuleHandleW(None), name=APP + "Tray")
         if not u.RegisterClassW(ctypes.byref(cls)):
             raise ctypes.WinError(ctypes.get_last_error())
+        self.taskbar_created = u.RegisterWindowMessageW("TaskbarCreated")
         self.hwnd = u.CreateWindowExW(0, APP + "Tray", APP + "Tray", 0, 0, 0, 0, 0, None, None, cls.inst, None)
         if not self.hwnd:
             raise ctypes.WinError(ctypes.get_last_error())
-        self.taskbar_created = u.RegisterWindowMessageW("TaskbarCreated")
         path = os.path.join(ASSETS, "icon.ico")
         self.nid = NotifyData(size=ctypes.sizeof(NotifyData), hwnd=self.hwnd, id=1, flags=7, message=0x8001,
                               icon=u.LoadImageW(None, path, 1, 0, 0, 0x10 | 0x40), tip=APP)
